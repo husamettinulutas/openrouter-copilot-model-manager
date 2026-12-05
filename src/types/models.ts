@@ -15,6 +15,8 @@ export interface OpenRouterModel {
     completion: string;
     image?: string;
     request?: string;
+    // Present when a model has more than one price: time windows, or a prompt-token threshold.
+    overrides?: Array<{ min_prompt_tokens?: number }>;
   };
   architecture: {
     input_modalities: string[];   // ["text", "image"]
@@ -58,6 +60,8 @@ export interface ProcessedModel {
     promptPerMillion: number;     // Cost per million tokens
     completionPerMillion: number;
     imagePerUnit?: number;
+    /** The headline price is not the only one that applies (overrides present). */
+    timeVarying?: boolean;
   };
   capabilities: {
     text: boolean;

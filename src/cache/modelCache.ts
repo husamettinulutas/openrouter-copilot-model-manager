@@ -4,7 +4,7 @@ import { Logger } from '../utils/logger';
 
 const CACHE_KEY = 'openrouter-model-cache';
 const CACHE_META_KEY = 'openrouter-cache-meta';
-const CACHE_VERSION = '2';
+export const CACHE_VERSION = '3';
 
 /**
  * Manages model cache with in-memory and persistent storage.
@@ -87,6 +87,8 @@ export class ModelCache {
   isStale(): boolean {
     const meta = this.getMetadata();
     if (!meta) { return true; }
+    // A cache from an older schema may be missing fields the current code reads.
+    if (meta.version !== CACHE_VERSION) { return true; }
 
     const ttlMinutes = vscode.workspace
       .getConfiguration('openrouterModelManager')
