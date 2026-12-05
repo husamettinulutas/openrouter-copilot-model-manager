@@ -9,6 +9,13 @@ const BASE_URL = 'https://openrouter.ai/api/v1';
 const MODELS_ENDPOINT = `${BASE_URL}/models`;
 
 /**
+ * Bound the catalogue fetch. A scheduled refresh holds its single-flight flag until the request
+ * settles, so a hung socket would silently disable the feature for the rest of the session; a
+ * timeout turns that into a logged, retried failure.
+ */
+const MODELS_TIMEOUT_MS = 30_000;
+
+/**
  * Client for the OpenRouter REST API.
  * Handles model listing, filtering, and rate limiting.
  */
@@ -45,12 +52,18 @@ export class OpenRouterClient {
 
       if (typeof fetch === 'function') {
         Logger.info('Using global fetch for API call...');
-        const response = await fetch(MODELS_ENDPOINT, { headers });
-        if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`OpenRouter API error ${response.status}: ${errorText}`);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), MODELS_TIMEOUT_MS);
+        try {
+          const response = await fetch(MODELS_ENDPOINT, { headers, signal: controller.signal });
+          if (!response.ok) {
+            const errorText = await response.text();
+            throw new Error(`OpenRouter API error ${response.status}: ${errorText}`);
+          }
+          data = (await response.json()) as OpenRouterModelsResponse;
+        } finally {
+          clearTimeout(timer);
         }
-        data = (await response.json()) as OpenRouterModelsResponse;
       } else {
         Logger.info('Using https module fallback for API call...');
         data = await this.httpGetJson<OpenRouterModelsResponse>(MODELS_ENDPOINT, headers);
@@ -58,6 +71,13 @@ export class OpenRouterClient {
 
       if (!data.data || !Array.isArray(data.data)) {
         throw new Error('Invalid response format from OpenRouter API');
+      }
+
+      // An empty list is not a valid catalogue. Accepting it would overwrite the cached models with
+      // nothing, and the picker intersects the selection with that cache - so one bad response would
+      // blank the entire model list until the next successful fetch. Fail instead and keep the cache.
+      if (data.data.length === 0) {
+        throw new Error('OpenRouter API returned an empty model list; keeping the cached catalogue');
       }
 
       Logger.info(`Fetched ${data.data.length} models from OpenRouter`);
@@ -101,6 +121,9 @@ export class OpenRouterClient {
       );
 
       req.on('error', (err) => reject(err));
+      req.setTimeout(MODELS_TIMEOUT_MS, () =>
+        req.destroy(new Error(`OpenRouter API timed out after ${MODELS_TIMEOUT_MS} ms`))
+      );
       req.end();
     });
   }
@@ -141,6 +164,7 @@ export class OpenRouterClient {
           promptPerMillion: promptCost * 1_000_000,
           completionPerMillion: completionCost * 1_000_000,
           imagePerUnit: raw.pricing?.image ? parseFloat(raw.pricing.image) : undefined,
+          timeVarying: (raw.pricing?.overrides?.length ?? 0) > 0,
         },
         capabilities: {
           text: inputModalities.includes('text'),

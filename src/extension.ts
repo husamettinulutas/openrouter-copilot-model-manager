@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { OpenRouterClient } from './api/openRouterClient';
-import { ModelCache } from './cache/modelCache';
+import { CACHE_VERSION, ModelCache } from './cache/modelCache';
 import { ModelBrowserProvider } from './views/webviewProvider';
 import { OpenRouterChatProvider } from './provider/openRouterProvider';
 import { SecretsManager } from './utils/secrets';
@@ -11,6 +11,7 @@ import { CodebaseIndex } from './codebase/codebaseIndex';
 import { OpenRouterInlineCompletionProvider } from './inline/inlineCompletionProvider';
 import { chooseUtilityModel, offerUtilityModel } from './features/utilityModels';
 import { PROVIDER_VENDOR_ID } from './utils/utilityModel';
+import { shouldRefreshCatalogue } from './utils/refreshSchedule';
 
 /** Flip a boolean setting globally and say what it does now. */
 async function toggleSetting(key: string, on: string, off: string): Promise<void> {
@@ -244,7 +245,88 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
 
+  startScheduledRefresh(context, cache, apiClient, secrets, openRouterProvider);
+
   Logger.info('OpenRouter Copilot Model Manager activated ✅');
+}
+
+/**
+ * Re-fetch the catalogue on a timer.
+ *
+ * `cache.ttlMinutes` is only consulted from the webview's ready handler, so without a timer the
+ * catalogue is refreshed only when the panel happens to be opened; a session that was restarted
+ * several times still showed a snapshot over two days old. This closes that gap.
+ *
+ * The timer ticks every few minutes and does the (cheap) age comparison itself, so a setting change
+ * takes effect without a reload and no network call happens while the cache is fresh. It stays
+ * silent: no notification and no progress indicator, because a background refresh is not something
+ * the user asked for at that moment. Overlaps are prevented, and it never runs without an API key.
+ */
+function startScheduledRefresh(
+  context: vscode.ExtensionContext,
+  cache: ModelCache,
+  apiClient: OpenRouterClient,
+  secrets: SecretsManager,
+  provider: OpenRouterChatProvider
+): void {
+  const TICK_MS = 5 * 60 * 1000;
+  let running = false;
+  let disposed = false;
+
+  const tick = async () => {
+    // Set the guard synchronously, before the first await: otherwise two ticks could both pass it
+    // while hasApiKey() is pending and fetch twice.
+    if (running || disposed) { return; }
+    running = true;
+    try {
+      const minutes = vscode.workspace
+        .getConfiguration('openrouterModelManager')
+        .get<number>('refreshIntervalMinutes', 0);
+
+      if (!shouldRefreshCatalogue(cache.getMetadata(), minutes, Date.now(), CACHE_VERSION)) {
+        return;
+      }
+      if (!(await secrets.hasApiKey()) || disposed) { return; }
+
+      const key = await secrets.getApiKey();
+      if (key) { apiClient.setApiKey(key); }
+      const models = await apiClient.fetchModels();
+      if (disposed) { return; }
+
+      await cache.saveModels(models);
+      provider.refresh();
+      Logger.info(`Scheduled refresh: ${models.length} models`);
+    } catch (error) {
+      Logger.warn('Scheduled refresh failed', error);
+    } finally {
+      running = false;
+    }
+  };
+
+  // Never leave the promise unobserved: a rejection from the settings or secret store must not
+  // surface as an unhandled rejection in the extension host.
+  const runSafely = (): void => {
+    void tick().catch((error) => Logger.warn('Scheduled refresh tick failed', error));
+  };
+
+  const handle = setInterval(runSafely, TICK_MS);
+  context.subscriptions.push({
+    dispose: () => {
+      disposed = true;
+      clearInterval(handle);
+    },
+  });
+
+  // A new value should take effect when it is set, not up to five minutes later.
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('openrouterModelManager.refreshIntervalMinutes')) {
+        runSafely();
+      }
+    })
+  );
+
+  runSafely();
 }
 
 export function deactivate() {

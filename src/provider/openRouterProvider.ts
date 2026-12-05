@@ -5,6 +5,7 @@ import { ModelCache } from '../cache/modelCache';
 import { SecretsManager } from '../utils/secrets';
 import { Logger } from '../utils/logger';
 import { ProcessedModel, SelectedModel } from '../types/models';
+import { formatPriceTooltip, pickerLabel } from '../utils/pickerLabel';
 import { normalizeApiKey } from '../utils/apiKeyUtils';
 import { flattenToolResultContent } from '../utils/toolResultContent';
 import { describeServedModel, shortModelName } from '../utils/servedModel';
@@ -138,7 +139,7 @@ export class OpenRouterChatProvider implements vscode.LanguageModelChatProvider 
       const effortDefault = selectedEntry?.reasoningEffort || globalDefault || undefined;
       return {
         id: m.id,
-        name: m.name,
+        name: pickerLabel(m),
         family: 'OpenRouter',
         version: '1.0.0',
         maxInputTokens: this.calculateMaxInputTokens(m.contextLength, maxOutput),
@@ -1336,7 +1337,7 @@ export class OpenRouterChatProvider implements vscode.LanguageModelChatProvider 
   // Context window calculation
   // ────────────────────────────────────────────────────────────────────────────
 
-  /** Model-picker hover text: id plus the capabilities this model actually has. */
+  /** Model-picker hover text: id, capabilities, and the price (the label can truncate in narrow UI). */
   private buildModelTooltip(m: ProcessedModel): string {
     const caps: string[] = [];
     if (m.capabilities.toolCalling) { caps.push('tools'); }
@@ -1344,7 +1345,8 @@ export class OpenRouterChatProvider implements vscode.LanguageModelChatProvider 
     if (m.reasoning) {
       caps.push(`thinking (${m.reasoning.supportedEfforts.join('/')})`);
     }
-    return `${m.name} (${m.id})${caps.length ? ' — ' + caps.join(', ') : ''}`;
+    const price = formatPriceTooltip(m.pricing);
+    return `${m.name} (${m.id})${caps.length ? ' — ' + caps.join(', ') : ''}${price ? '\n' + price : ''}`;
   }
 
   /**
