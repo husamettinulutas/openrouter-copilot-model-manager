@@ -116,7 +116,8 @@ All settings are under `openrouterModelManager.*`:
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `cache.ttlMinutes` | `60` | Minutes before the model cache is refreshed |
+| `cache.ttlMinutes` | `60` | Minutes before the model cache is considered stale (checked when the OpenRouter panel is opened) |
+| `refreshIntervalMinutes` | `0` | Background catalogue refresh interval in minutes (`0` disables scheduled refresh; range `0`–`1440`) |
 | `requestTimeoutSeconds` | `60` | Request timeout in seconds |
 | `maxRetries` | `3` | Retries for rate limits and server errors |
 | `defaultTemperature` | *(model default)* | Temperature from 0.0 to 2.0 |

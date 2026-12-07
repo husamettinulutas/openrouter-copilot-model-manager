@@ -3,6 +3,14 @@
 All notable changes to **OpenRouter Copilot Model Manager** are documented here.
 This project follows [Semantic Versioning](https://semver.org/).
 
+## [1.4.0]
+
+**Show model prices in the Copilot picker and optionally refresh the catalogue on a schedule** ([#6](https://github.com/husamettinulutas/openrouter-copilot-model-manager/pull/6), thanks [@the629](https://github.com/the629)).
+
+- **Prices right in the Copilot Chat model picker.** Paid models now append their input/output price per million tokens to the picker label (for example `· $2.00/$10.00`) and repeat the full price in the hover tooltip for narrow panels. Models with tiered pricing overrides carry a `±` suffix; free models and routers (`openrouter/auto`, etc.) stay without a suffix, and sub-cent prices use 4 decimals so cheap models never look free.
+- **Optional scheduled catalogue refresh (`openrouterModelManager.refreshIntervalMinutes`).** Off (`0`) by default, configurable from `1` to `1440` minutes. When enabled, a silent background timer keeps the cached catalogue and picker prices fresh without needing to open the OpenRouter panel. Checks on activation and configuration change, runs single-flight, and skips requests when no API key is set.
+- **Safer catalogue fetches and seamless cache upgrade.** `/api/v1/models` requests now have a 30-second timeout and refuse to overwrite the cache with an empty response. Cache schema version is bumped to `4`, with a one-off background refetch on upgrade (even when scheduled refresh is off) so tiered pricing markers populate without leaving the picker empty.
+
 ## [1.3.5]
 
 **DeepSeek markup no longer breaks tool calls** ([#5](https://github.com/husamettinulutas/openrouter-copilot-model-manager/issues/5)).
