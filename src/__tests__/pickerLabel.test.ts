@@ -2,9 +2,9 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import { formatPricePerMillion, formatPriceTooltip, pickerLabel } from '../utils/pickerLabel';
 
-const priced = (promptPerMillion: number, completionPerMillion: number, timeVarying = false) => ({
+const priced = (promptPerMillion: number, completionPerMillion: number, tiered = false) => ({
   name: 'OpenAI: GPT-6.2 Sol Pro',
-  pricing: { promptPerMillion, completionPerMillion, timeVarying },
+  pricing: { promptPerMillion, completionPerMillion, tiered },
 });
 
 describe('formatPricePerMillion', () => {
@@ -54,7 +54,7 @@ describe('formatPriceTooltip', () => {
   });
 
   it('says so when the price varies', () => {
-    const t = formatPriceTooltip({ promptPerMillion: 2, completionPerMillion: 10, timeVarying: true });
+    const t = formatPriceTooltip({ promptPerMillion: 2, completionPerMillion: 10, tiered: true });
     assert.ok(t.includes('varies'), t);
   });
 

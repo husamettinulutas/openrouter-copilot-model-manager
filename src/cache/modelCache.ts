@@ -4,7 +4,9 @@ import { Logger } from '../utils/logger';
 
 const CACHE_KEY = 'openrouter-model-cache';
 const CACHE_META_KEY = 'openrouter-cache-meta';
-export const CACHE_VERSION = '3';
+// Bumped to 4 when `pricing.timeVarying` was renamed to `pricing.tiered`: a cache written by
+// schema 3 has no `tiered` field, so every affected model would silently lose its `±` marker.
+export const CACHE_VERSION = '4';
 
 /**
  * Manages model cache with in-memory and persistent storage.

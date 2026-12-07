@@ -60,8 +60,15 @@ export interface ProcessedModel {
     promptPerMillion: number;     // Cost per million tokens
     completionPerMillion: number;
     imagePerUnit?: number;
-    /** The headline price is not the only one that applies (overrides present). */
-    timeVarying?: boolean;
+    /**
+     * The headline price is not the only tier that applies: the model carries `pricing.overrides`,
+     * which covers time windows and prompt-token thresholds alike.
+     *
+     * Deliberately not `variablePricing`, which means something else: that flag marks a *router*
+     * whose own price cannot be known at all because the API reports a negative sentinel. Here the
+     * headline price is real - it is simply not the only one - so the two must stay separate.
+     */
+    tiered?: boolean;
   };
   capabilities: {
     text: boolean;

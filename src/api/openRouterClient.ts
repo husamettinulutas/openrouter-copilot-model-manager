@@ -164,7 +164,7 @@ export class OpenRouterClient {
           promptPerMillion: promptCost * 1_000_000,
           completionPerMillion: completionCost * 1_000_000,
           imagePerUnit: raw.pricing?.image ? parseFloat(raw.pricing.image) : undefined,
-          timeVarying: (raw.pricing?.overrides?.length ?? 0) > 0,
+          tiered: (raw.pricing?.overrides?.length ?? 0) > 0,
         },
         capabilities: {
           text: inputModalities.includes('text'),

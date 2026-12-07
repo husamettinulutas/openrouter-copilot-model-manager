@@ -22,8 +22,10 @@ export function formatPricePerMillion(perMillion: number): string {
  * `pricing` object must not throw - an exception inside provideLanguageModelChatInformation blanks
  * the entire model list.
  *
- * `±` means the headline price is not the only one that applies: the model carries
- * `pricing.overrides`, which covers time windows and prompt-token thresholds alike.
+ * `±` means the headline price is not the only tier that applies: the model carries
+ * `pricing.overrides`, which covers time windows and prompt-token thresholds alike. That is a
+ * different question from `variablePricing` (a router whose price cannot be known), so the two
+ * flags stay separate.
  */
 export function pickerLabel(
   model: Pick<ProcessedModel, 'name'> & { pricing?: ProcessedModel['pricing'] }
@@ -36,7 +38,7 @@ export function pickerLabel(
   }
 
   const price = ` · $${formatPricePerMillion(prompt)}/$${formatPricePerMillion(completion)}`;
-  return model.name + price + (model.pricing?.timeVarying ? '±' : '');
+  return model.name + price + (model.pricing?.tiered ? '±' : '');
 }
 
 /** Hover text for the same row, so the price is still readable when the label truncates. */
@@ -47,5 +49,5 @@ export function formatPriceTooltip(pricing: ProcessedModel['pricing'] | undefine
     return '';
   }
   const base = `Price: $${formatPricePerMillion(prompt)}/M input, $${formatPricePerMillion(completion)}/M output`;
-  return pricing?.timeVarying ? `${base} (varies - see the model page)` : base;
+  return pricing?.tiered ? `${base} (varies - see the model page)` : base;
 }
