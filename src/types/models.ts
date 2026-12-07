@@ -15,6 +15,8 @@ export interface OpenRouterModel {
     completion: string;
     image?: string;
     request?: string;
+    // Present when a model has more than one price: time windows, or a prompt-token threshold.
+    overrides?: Array<{ min_prompt_tokens?: number }>;
   };
   architecture: {
     input_modalities: string[];   // ["text", "image"]
@@ -58,6 +60,15 @@ export interface ProcessedModel {
     promptPerMillion: number;     // Cost per million tokens
     completionPerMillion: number;
     imagePerUnit?: number;
+    /**
+     * The headline price is not the only tier that applies: the model carries `pricing.overrides`,
+     * which covers time windows and prompt-token thresholds alike.
+     *
+     * Deliberately not `variablePricing`, which means something else: that flag marks a *router*
+     * whose own price cannot be known at all because the API reports a negative sentinel. Here the
+     * headline price is real - it is simply not the only one - so the two must stay separate.
+     */
+    tiered?: boolean;
   };
   capabilities: {
     text: boolean;
